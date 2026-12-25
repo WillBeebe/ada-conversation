@@ -1,0 +1,336 @@
+[
+  {
+    "id": "uninterrupted_48k_worklet_p300",
+    "sample_rate": 48000,
+    "arm": "P300",
+    "mode": "audio_worklet",
+    "chunk_samples": 128,
+    "speech_segments_ms": [
+      [
+        400,
+        440
+      ]
+    ],
+    "pauses_ms": [
+      700
+    ],
+    "amplitude": 0.25,
+    "event_kinds": [
+      "preview",
+      "final"
+    ],
+    "preview_event_times_ms": [
+      700
+    ],
+    "final_event_time_ms": 960,
+    "final_revision": 0,
+    "eligible_revision": 0,
+    "preview_matches_final_wav": true,
+    "final_wav_bytes": 17964,
+    "final_wav_sha256": "340ec12caace8486cffe505fbe719977787376b11a8b399cc69b5394fd35ddda",
+    "header_hex": "524946462446000057415645666d74201000000001000100803e0000007d0000020010006461746100460000",
+    "first_8_pcm16": [
+      197,
+      1291,
+      2894,
+      3964,
+      5299,
+      6174,
+      7088,
+      7641
+    ],
+    "last_8_pcm16": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "id": "uninterrupted_48k_scriptproc_2048_p300",
+    "sample_rate": 48000,
+    "arm": "P300",
+    "mode": "script_processor",
+    "chunk_samples": 2048,
+    "speech_segments_ms": [
+      [
+        400,
+        440
+      ]
+    ],
+    "pauses_ms": [
+      700
+    ],
+    "amplitude": 0.25,
+    "event_kinds": [
+      "preview",
+      "final"
+    ],
+    "preview_event_times_ms": [
+      700
+    ],
+    "final_event_time_ms": 960,
+    "final_revision": 0,
+    "eligible_revision": 0,
+    "preview_matches_final_wav": true,
+    "final_wav_bytes": 17964,
+    "final_wav_sha256": "340ec12caace8486cffe505fbe719977787376b11a8b399cc69b5394fd35ddda",
+    "header_hex": "524946462446000057415645666d74201000000001000100803e0000007d0000020010006461746100460000",
+    "first_8_pcm16": [
+      197,
+      1291,
+      2894,
+      3964,
+      5299,
+      6174,
+      7088,
+      7641
+    ],
+    "last_8_pcm16": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "id": "uninterrupted_44k1_worklet_p400",
+    "sample_rate": 44100,
+    "arm": "P400",
+    "mode": "audio_worklet",
+    "chunk_samples": 128,
+    "speech_segments_ms": [
+      [
+        360,
+        520
+      ]
+    ],
+    "pauses_ms": [
+      700
+    ],
+    "amplitude": 0.22,
+    "event_kinds": [
+      "preview",
+      "final"
+    ],
+    "preview_event_times_ms": [
+      760
+    ],
+    "final_event_time_ms": 920,
+    "final_revision": 0,
+    "eligible_revision": 0,
+    "preview_matches_final_wav": true,
+    "final_wav_bytes": 16684,
+    "final_wav_sha256": "c1b17be3e7b70af358fc234a4e503680f3833aaebad4d0e206a2e30ee38a9fac",
+    "header_hex": "524946462441000057415645666d74201000000001000100803e0000007d0000020010006461746100410000",
+    "first_8_pcm16": [
+      196,
+      1342,
+      2984,
+      4050,
+      5331,
+      6094,
+      6817,
+      7117
+    ],
+    "last_8_pcm16": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "id": "uninterrupted_44k1_scriptproc_4096_p400",
+    "sample_rate": 44100,
+    "arm": "P400",
+    "mode": "script_processor",
+    "chunk_samples": 4096,
+    "speech_segments_ms": [
+      [
+        360,
+        520
+      ]
+    ],
+    "pauses_ms": [
+      700
+    ],
+    "amplitude": 0.22,
+    "event_kinds": [
+      "preview",
+      "final"
+    ],
+    "preview_event_times_ms": [
+      760
+    ],
+    "final_event_time_ms": 920,
+    "final_revision": 0,
+    "eligible_revision": 0,
+    "preview_matches_final_wav": true,
+    "final_wav_bytes": 16684,
+    "final_wav_sha256": "c1b17be3e7b70af358fc234a4e503680f3833aaebad4d0e206a2e30ee38a9fac",
+    "header_hex": "524946462441000057415645666d74201000000001000100803e0000007d0000020010006461746100410000",
+    "first_8_pcm16": [
+      196,
+      1342,
+      2984,
+      4050,
+      5331,
+      6094,
+      6817,
+      7117
+    ],
+    "last_8_pcm16": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "id": "cello_to_piano_420ms_resume_48k_p300",
+    "sample_rate": 48000,
+    "arm": "P300",
+    "mode": "audio_worklet",
+    "chunk_samples": 128,
+    "speech_segments_ms": [
+      [
+        320,
+        440
+      ],
+      [
+        320,
+        660
+      ]
+    ],
+    "pauses_ms": [
+      420,
+      700
+    ],
+    "amplitude": 0.25,
+    "event_kinds": [
+      "preview",
+      "revoke",
+      "preview",
+      "final"
+    ],
+    "preview_event_times_ms": [
+      620,
+      1360
+    ],
+    "revoke_event_times_ms": [
+      760
+    ],
+    "final_event_time_ms": 1620,
+    "final_revision": 1,
+    "eligible_revision": 1,
+    "preview_matches_final_wav": true,
+    "final_wav_bytes": 39084,
+    "final_wav_sha256": "0899093b74f016685c1e0a04c44698825c6590ebcbb0900dc9ac402b15c1bf7a",
+    "header_hex": "52494646a498000057415645666d74201000000001000100803e0000007d0000020010006461746180980000",
+    "first_8_pcm16": [
+      197,
+      1291,
+      2894,
+      3964,
+      5299,
+      6174,
+      7088,
+      7641
+    ],
+    "last_8_pcm16": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "id": "double_pause_cap_16k_r300",
+    "sample_rate": 16000,
+    "arm": "R300",
+    "mode": "audio_worklet",
+    "chunk_samples": 320,
+    "speech_segments_ms": [
+      [
+        240,
+        440
+      ],
+      [
+        240,
+        550
+      ],
+      [
+        240,
+        660
+      ]
+    ],
+    "pauses_ms": [
+      360,
+      360,
+      700
+    ],
+    "amplitude": 0.25,
+    "event_kinds": [
+      "preview",
+      "revoke",
+      "preview",
+      "revoke",
+      "final"
+    ],
+    "preview_event_times_ms": [
+      540,
+      1140
+    ],
+    "revoke_event_times_ms": [
+      620,
+      1220
+    ],
+    "final_event_time_ms": 2000,
+    "final_revision": 2,
+    "preview_matches_final_wav": false,
+    "final_wav_bytes": 51244,
+    "final_wav_sha256": "77f189006fd2a5871faf1f659fb1606b0556cc279a4ab6254cb2cbfd440a0939",
+    "header_hex": "5249464624c8000057415645666d74201000000001000100803e0000007d0000020010006461746100c80000",
+    "first_8_pcm16": [
+      0,
+      1408,
+      2775,
+      4059,
+      5222,
+      6229,
+      7051,
+      7663
+    ],
+    "last_8_pcm16": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  }
+]

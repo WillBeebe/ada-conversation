@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ada Conversation — Portable Browser Audio Client</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="ada-app" class="ada-shell" data-wasm-url="./ada_capture.wasm">
+    <header class="ada-header">
+      <div>
+        <h1 class="ada-title">Ada Conversation — Browser Audio Harness</h1>
+        <p class="ada-subtitle">
+          Go WASM capture (16 kHz mono PCM16 WAV) · F1/F2 foundations · Default-off switches
+        </p>
+      </div>
+      <div class="ada-badges">
+        <span id="ada-badge-health" class="ada-badge">Backend: Unverified</span>
+        <span class="ada-badge is-ok">Voice Worker: 64 Specialists (Frozen)</span>
+        <span class="ada-badge is-locked">A3: 560 ms Fixed</span>
+        <span class="ada-badge is-locked">E4: Learning Off</span>
+      </div>
+    </header>
+
+    <section class="ada-grid">
+      <div class="ada-card">
+        <h2>Microphone &amp; Turn Controls</h2>
+
+        <div id="ada-status-bar" class="ada-status-bar" data-state="idle">
+          <span id="ada-status-text" class="ada-status-text" role="status" aria-live="polite">
+            Idle — tap Start Microphone to speak
+          </span>
+          <span id="ada-mic-indicator" class="ada-mic-indicator">
+            <span class="ada-mic-dot" aria-hidden="true"></span>
+            Mic Live
+          </span>
+        </div>
+
+        <div class="ada-meter-track" aria-label="Live microphone input level">
+          <div id="ada-meter-fill" class="ada-meter-fill"></div>
+        </div>
+
+        <div id="ada-consent-box" class="ada-consent-box" hidden>
+          <strong>Pre-Click Speculation Consent Notice</strong>
+          <span>
+            Experiment mode: microphone audio may be sent to the configured private local server during a pause to prepare a draft. Drafts are never shown or spoken and are discarded immediately if you keep speaking.
+          </span>
+          <label>
+            <input id="ada-consent-check" type="checkbox">
+            I consent to speculative preview audio on this private local route.
+          </label>
+        </div>
+
+        <div class="ada-field-row">
+          <label class="ada-field">
+            <span>Runtime Server Endpoint (optional relative or loopback URL)</span>
+            <input id="ada-endpoint-input" class="ada-input" type="text" value="" placeholder="Same-origin or http://127.0.0.1:8765">
+          </label>
+          <label class="ada-field">
+            <span>Experiment Arm (Default S0)</span>
+            <select id="ada-arm-select" class="ada-select">
+              <option value="S0" selected>S0 — Frozen Control (Speculation Off)</option>
+              <option value="R300">R300 — 300 ms ASR Preview</option>
+              <option value="R400">R400 — 400 ms ASR Preview</option>
+              <option value="P300">P300 — 300 ms ASR + Draft Preview</option>
+              <option value="P400">P400 — 400 ms ASR + Draft Preview</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="ada-controls">
+          <button id="ada-btn-mic" class="ada-btn ada-btn-primary" type="button">Start Microphone</button>
+          <button id="ada-btn-send-now" class="ada-btn" type="button" disabled>Send Now</button>
+          <button id="ada-btn-cancel" class="ada-btn" type="button" disabled>Cancel</button>
+          <button id="ada-btn-stop" class="ada-btn ada-btn-danger" type="button">Stop</button>
+          <button id="ada-btn-clear" class="ada-btn" type="button">Clear Session</button>
+          <button id="ada-btn-tone-mute" class="ada-btn" type="button">Ready Tone: Muted</button>
+        </div>
+
+        <h2>Final Conversation Stream</h2>
+        <div id="ada-transcript" class="ada-transcript" aria-live="polite"></div>
+      </div>
+
+      <aside class="ada-card">
+        <h2>Isolated Default-Off Switches</h2>
+        <div class="ada-switch-list">
+          <label class="ada-switch">
+            <span class="ada-switch-meta">
+              <strong>A1 · Quiet-Speech Detector</strong>
+              <span class="ada-switch-desc">Dual-threshold hysteresis (rollback restores frozen RMS)</span>
+            </span>
+            <input id="ada-switch-a1" type="checkbox">
+          </label>
+
+          <label class="ada-switch is-isolated">
+            <span class="ada-switch-meta">
+              <strong>D3 · Silent Speculative Voice (Isolated)</strong>
+              <span class="ada-switch-desc">RAM-only 64 KB cap, 6-invariant promotion, outside foundation comparison</span>
+            </span>
+            <input id="ada-switch-d3" type="checkbox">
+          </label>
+
+          <label class="ada-switch">
+            <span class="ada-switch-meta">
+              <strong>E3 · Audio Deadline Scheduler</strong>
+              <span class="ada-switch-desc">Bounded per-lane queues &amp; load shedding</span>
+            </span>
+            <input id="ada-switch-e3" type="checkbox">
+          </label>
+
+          <label class="ada-switch">
+            <span class="ada-switch-meta">
+              <strong>A4 · Full-Duplex Barge-In</strong>
+              <span class="ada-switch-desc">Consented duck-then-stop (rollback restores manual Stop)</span>
+            </span>
+            <input id="ada-switch-a4" type="checkbox">
+          </label>
+
+          <label class="ada-switch">
+            <span class="ada-switch-meta">
+              <strong>B4 · In-Flight Clause Repair</strong>
+              <span class="ada-switch-desc">Audible-prefix ledger (rollback restores hard stop + fresh answer)</span>
+            </span>
+            <input id="ada-switch-b4" type="checkbox">
+          </label>
+        </div>
+
+        <h2>Redacted Monotonic Telemetry</h2>
+        <div class="ada-controls">
+          <button id="ada-btn-telemetry" class="ada-btn" type="button">Export Redacted JSON</button>
+        </div>
+        <pre id="ada-telemetry-pre" class="ada-telemetry-pre">No telemetry exported yet (raw transcripts and audio hashes are strictly excluded).</pre>
+      </aside>
+    </section>
+  </main>
+
+  <script src="./wasm_exec.js"></script>
+  <script type="module" src="./chat-client.js"></script>
+</body>
+</html>
