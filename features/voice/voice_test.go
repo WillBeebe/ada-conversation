@@ -12,7 +12,7 @@ import (
 	"github.com/WillBeebe/ada-conversation/features/voice/internal/voicepolicy"
 )
 
-const voicePinnedCompilerDep = "github.com/WillBeebe/fari/wire v0.0.0-20261224061007-f0b860dd2fc2"
+const voicePinnedCompilerDep = "github.com/WillBeebe/fari/wire v0.2.0"
 
 func TestFari5VoicePinnedRegeneration(t *testing.T) {
 	goModRaw, err := os.ReadFile("../../go.mod")

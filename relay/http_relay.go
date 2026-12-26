@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -105,6 +106,9 @@ func NewHTTPRelay(cfg Config) (*HTTPRelay, error) {
 	}
 	if parsed.Scheme != "http" && parsed.Scheme != "https" {
 		return nil, fmt.Errorf("relay: unsupported upstream URL scheme %q", parsed.Scheme)
+	}
+	if parsed.User != nil {
+		return nil, errors.New("relay: embedded credentials forbidden in upstream URL")
 	}
 	host := parsed.Hostname()
 	if host == "" {
@@ -404,7 +408,7 @@ func (rh *HTTPRelay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	targetURL := rh.upstreamURL.String() + r.URL.Path
 	upReq, err := http.NewRequestWithContext(ctx, r.Method, targetURL, bodyReader)
 	if err != nil {
-		writeJSONError(w, http.StatusBadGateway, "relay_request_error", err.Error())
+		writeJSONError(w, http.StatusBadGateway, "relay_request_error", rh.redactErr(err))
 		return
 	}
 	if contentType != "" {
@@ -424,7 +428,7 @@ func (rh *HTTPRelay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, context.Canceled) || errors.Is(ctx.Err(), context.Canceled) {
 			return
 		}
-		writeJSONError(w, http.StatusBadGateway, "relay_upstream_error", err.Error())
+		writeJSONError(w, http.StatusBadGateway, "relay_upstream_error", rh.redactErr(err))
 		return
 	}
 	defer resp.Body.Close()
@@ -600,6 +604,30 @@ func isNDJSONContentType(ct string) bool {
 type apiError struct {
 	Error string `json:"error"`
 	Code  string `json:"code"`
+}
+
+var (
+	reRelayBearer    = regexp.MustCompile(`(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{4,}`)
+	reRelayKeyValue  = regexp.MustCompile(`(?i)\b(api[_-]?key|access[_-]?token|auth[_-]?token|token|password|passwd|secret|authorization|x-api-key|x-ada-api-key)\s*([:=])\s*("[^"]*"|'[^']*'|[^\s,;}"']+)`)
+	reRelayCreds     = regexp.MustCompile(`(?i)(https?://)([^/\s@:]+:[^/\s@]+)@`)
+	reRelayWAVHeader = regexp.MustCompile(`UklGR[A-Za-z0-9+/=]{16,}`)
+)
+
+func (rh *HTTPRelay) redactErr(err error) string {
+	if err == nil {
+		return ""
+	}
+	s := err.Error()
+	for _, sec := range []string{rh.upstreamBearer, rh.clientBearer} {
+		if sec != "" {
+			s = strings.ReplaceAll(s, sec, "[REDACTED]")
+		}
+	}
+	s = reRelayCreds.ReplaceAllString(s, `${1}[REDACTED]@`)
+	s = reRelayBearer.ReplaceAllString(s, `${1} [REDACTED]`)
+	s = reRelayKeyValue.ReplaceAllString(s, `${1}${2}[REDACTED]`)
+	s = reRelayWAVHeader.ReplaceAllString(s, `[REDACTED_WAV]`)
+	return s
 }
 
 func writeJSONError(w http.ResponseWriter, status int, code, msg string) {

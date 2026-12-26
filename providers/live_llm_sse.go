@@ -470,7 +470,7 @@ func (l *LiveLLM) probeSlotsOnce(ctx context.Context) (slotProbeStatus, error) {
 
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, l.slotsURL.String(), nil)
 	if err != nil {
-		return slotProbeError, err
+		return slotProbeError, wrapRedactedError("llm: build /slots request", err, l.authToken)
 	}
 	httpReq.Header.Set("Accept", "application/json")
 	if l.authToken != "" {
@@ -479,13 +479,13 @@ func (l *LiveLLM) probeSlotsOnce(ctx context.Context) (slotProbeStatus, error) {
 
 	resp, err := l.client.Do(httpReq)
 	if err != nil {
-		return slotProbeError, err
+		return slotProbeError, wrapRedactedError("llm: /slots request failed", err, l.authToken)
 	}
 	defer resp.Body.Close()
 
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, DefaultMaxSlotsResponseBytes+1))
 	if err != nil {
-		return slotProbeError, err
+		return slotProbeError, wrapRedactedError("llm: read /slots response", err, l.authToken)
 	}
 	if len(raw) > DefaultMaxSlotsResponseBytes {
 		return slotProbeError, fmt.Errorf("%w: /slots response exceeded %d bytes", ErrResponseTooLarge, DefaultMaxSlotsResponseBytes)
@@ -494,7 +494,7 @@ func (l *LiveLLM) probeSlotsOnce(ctx context.Context) (slotProbeStatus, error) {
 		return slotProbeUnsupported, fmt.Errorf("/slots unsupported (status %d)", resp.StatusCode)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return slotProbeError, fmt.Errorf("%w: /slots status %d: %s", ErrHTTPStatus, resp.StatusCode, sanitizeErrorSnippet(raw))
+		return slotProbeError, fmt.Errorf("%w: /slots status %d: %s", ErrHTTPStatus, resp.StatusCode, sanitizeErrorSnippetWithSecrets(raw, l.authToken))
 	}
 
 	slots, err := parseSlotsPayload(raw)

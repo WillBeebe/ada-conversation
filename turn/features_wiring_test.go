@@ -913,20 +913,35 @@ func TestConcurrentFeatureToggleAndTurnsRaceFree(t *testing.T) {
 }
 
 func TestModuleBoundaryZeroCatenaLabsZeroPythonZeroDeviceNames(t *testing.T) {
-	cmd := exec.Command("go", "list", "-deps", "./...")
-	cmd.Dir = ".."
-	cmd.Env = append(os.Environ(), "GOWORK=off")
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("go list -deps ./... failed: %v\n%s", err, out)
-	}
-	if strings.Contains(strings.ToLower(string(out)), "catena-labs") {
-		t.Fatalf("ada-conversation MUST NOT import catena-labs:\n%s", out)
+	for _, args := range [][]string{
+		{"list", "-deps", "./..."},
+		{"list", "-test", "-deps", "./..."},
+	} {
+		cmd := exec.Command("go", args...)
+		cmd.Dir = ".."
+		cmd.Env = append(os.Environ(), "GOWORK=off")
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("go %v failed: %v\n%s", args, err, out)
+		}
+		for _, line := range strings.Split(string(out), "\n") {
+			pkg := strings.TrimSpace(line)
+			low := strings.ToLower(pkg)
+			if strings.Contains(low, "catena-labs") {
+				t.Fatalf("ada-conversation MUST NOT import catena-labs: %s", pkg)
+			}
+			if low == "github.com/willbeebe/ada" || strings.HasPrefix(low, "github.com/willbeebe/ada/") {
+				t.Fatalf("ada-conversation MUST NOT import ada host module: %s", pkg)
+			}
+			if strings.Contains(low, "github.com/willbeebe/nectere") {
+				t.Fatalf("ada-conversation MUST NOT import nectere: %s", pkg)
+			}
+		}
 	}
 
 	bannedDevice := regexp.MustCompile(`\b(Elora|elora|Mac|macOS|Cloudtop|cloudtop|Safari|safari)\b`)
 	root := ".."
-	err = filepath.WalkDir(root, func(path string, d os.DirEntry, walkErr error) error {
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}

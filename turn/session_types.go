@@ -31,16 +31,18 @@ const (
 )
 
 var (
-	ErrDuplicateFinal      = errors.New("turn: duplicate final /ask for turn")
-	ErrInvalidRequest      = errors.New("turn: invalid request")
-	ErrUnsupportedModel    = errors.New("turn: model not allowed")
-	ErrUnsupportedVersion  = errors.New("turn: unsupported protocol version")
-	ErrAckRejected         = errors.New("turn: playback ack rejected")
-	ErrPresentedRejected   = errors.New("turn: presentation event rejected")
-	ErrDraftPresented      = errors.New("turn: draft cannot call /presented")
-	ErrStaleEpoch          = errors.New("turn: stale conversation epoch")
-	ErrTurnStopped         = errors.New("turn: turn stopped")
-	ErrEngineClosed        = errors.New("turn: engine closed")
+	ErrDuplicateFinal     = errors.New("turn: duplicate final /ask for turn")
+	ErrInvalidRequest     = errors.New("turn: invalid request")
+	ErrUnsupportedModel   = errors.New("turn: model not allowed")
+	ErrUnsupportedVersion = errors.New("turn: unsupported protocol version")
+	ErrAckRejected        = errors.New("turn: playback ack rejected")
+	ErrPresentedRejected  = errors.New("turn: presentation event rejected")
+	ErrDraftPresented     = errors.New("turn: draft cannot call /presented")
+	ErrStaleEpoch         = errors.New("turn: stale conversation epoch")
+	ErrTurnStopped        = errors.New("turn: turn stopped")
+	ErrEngineClosed       = errors.New("turn: engine closed")
+	ErrEmptyTranscript    = errors.New("turn: empty speech transcript")
+	ErrStaleRevision      = errors.New("turn: stale revision")
 )
 
 // NewUUID generates an unguessable RFC 4122 v4 UUID using crypto/rand.
@@ -174,6 +176,7 @@ type sessionState struct {
 	activeFinalCancel   context.CancelFunc
 	activePromotedJob   *DraftJob
 	cleared             bool
+	closed              bool
 	f2Ready             bool
 	f2Trace             *f2.Trace
 	consecutiveFailures int
@@ -336,27 +339,27 @@ type TurnTelemetry struct {
 	FinalEndNS         *int64 `json:"final_end_ns,omitempty"`
 
 	// Counters & resource metrics.
-	PreviewAttempts     int     `json:"preview_attempts"`
-	PreviewAdmitted     int     `json:"preview_admitted"`
-	PreviewSkipped      int     `json:"preview_skipped"`
-	PreviewRevoked      int     `json:"preview_revoked"`
-	PreviewHit          bool    `json:"preview_hit"`
-	Promoted            bool    `json:"promoted"`
-	NoProgressPromotion bool    `json:"no_progress_promotion"`
-	UsefulQwenLeadMS    float64 `json:"useful_qwen_lead_ms"`
-	ASRBusyMS           float64 `json:"asr_busy_ms"`
-	QwenBusyMS          float64 `json:"qwen_busy_ms"`
-	DiscardedASRMS      float64 `json:"discarded_asr_ms"`
-	DiscardedQwenMS     float64 `json:"discarded_qwen_ms"`
-	SlotBlockingMS      float64 `json:"slot_blocking_ms"`
-	InputWAVBytes       int     `json:"input_wav_bytes"`
-	BufferedEventBytes  int     `json:"buffered_event_bytes"`
-	PeakMemoryBytes     int64   `json:"peak_memory_bytes"`
-	TokensEmitted       int     `json:"tokens_emitted"`
-	GapsCount           int     `json:"gaps_count"`
-	CutoffCount         int     `json:"cutoff_count"`
-	ErrorCount          int     `json:"error_count"`
-	RetryCount          int     `json:"retry_count"`
+	PreviewAttempts     int      `json:"preview_attempts"`
+	PreviewAdmitted     int      `json:"preview_admitted"`
+	PreviewSkipped      int      `json:"preview_skipped"`
+	PreviewRevoked      int      `json:"preview_revoked"`
+	PreviewHit          bool     `json:"preview_hit"`
+	Promoted            bool     `json:"promoted"`
+	NoProgressPromotion bool     `json:"no_progress_promotion"`
+	UsefulQwenLeadMS    float64  `json:"useful_qwen_lead_ms"`
+	ASRBusyMS           float64  `json:"asr_busy_ms"`
+	QwenBusyMS          float64  `json:"qwen_busy_ms"`
+	DiscardedASRMS      float64  `json:"discarded_asr_ms"`
+	DiscardedQwenMS     float64  `json:"discarded_qwen_ms"`
+	SlotBlockingMS      float64  `json:"slot_blocking_ms"`
+	InputWAVBytes       int      `json:"input_wav_bytes"`
+	BufferedEventBytes  int      `json:"buffered_event_bytes"`
+	PeakMemoryBytes     int64    `json:"peak_memory_bytes"`
+	TokensEmitted       int      `json:"tokens_emitted"`
+	GapsCount           int      `json:"gaps_count"`
+	CutoffCount         int      `json:"cutoff_count"`
+	ErrorCount          int      `json:"error_count"`
+	RetryCount          int      `json:"retry_count"`
 	F1SuppressedCount   int      `json:"f1_suppressed_count"`
 	F1FallbackUsed      bool     `json:"f1_fallback_used"`
 	F2Ready             bool     `json:"f2_ready"`

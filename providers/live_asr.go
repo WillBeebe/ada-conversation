@@ -309,7 +309,7 @@ func (a *LiveASR) Recognize(ctx context.Context, req turn.ASRRequest) (turn.ASRR
 				callErr = nil
 				usedCLI = true
 			} else {
-				callErr = fmt.Errorf("asr http failed (%w); cli fallback failed: %v", callErr, cliErr)
+				callErr = wrapRedactedError("asr http and cli fallback failed", fmt.Errorf("asr http failed (%w); cli fallback failed: %v", callErr, cliErr), a.authToken)
 			}
 		}
 	} else {
@@ -348,7 +348,7 @@ func (a *LiveASR) Recognize(ctx context.Context, req turn.ASRRequest) (turn.ASRR
 		InputBytes: len(wavCopy),
 	}
 	if callErr != nil {
-		rec.Err = callErr.Error()
+		rec.Err = redactSecrets(callErr.Error(), a.authToken)
 	}
 	a.calls = append(a.calls, rec)
 	a.totalBusy += busyNS
@@ -434,19 +434,19 @@ func (a *LiveASR) callHTTP(ctx context.Context, req turn.ASRRequest, wav []byte)
 
 	resp, err := a.client.Do(httpReq)
 	if err != nil {
-		return "", fmt.Errorf("asr: http request failed: %w", err)
+		return "", wrapRedactedError("asr: http request failed", err, a.authToken)
 	}
 	defer resp.Body.Close()
 
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, int64(a.maxResponseBytes)+1))
 	if err != nil {
-		return "", fmt.Errorf("asr: read response: %w", err)
+		return "", wrapRedactedError("asr: read response", err, a.authToken)
 	}
 	if len(raw) > a.maxResponseBytes {
 		return "", fmt.Errorf("%w: asr response exceeded %d bytes", ErrResponseTooLarge, a.maxResponseBytes)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("%w: asr status %d: %s", ErrHTTPStatus, resp.StatusCode, sanitizeErrorSnippet(raw))
+		return "", fmt.Errorf("%w: asr status %d: %s", ErrHTTPStatus, resp.StatusCode, sanitizeErrorSnippetWithSecrets(raw, a.authToken))
 	}
 
 	if !utf8.Valid(raw) {
@@ -457,7 +457,7 @@ func (a *LiveASR) callHTTP(ctx context.Context, req turn.ASRRequest, wav []byte)
 		return "", fmt.Errorf("%w: asr json decode: %v", ErrInvalidResponse, err)
 	}
 	if parsed.Error != "" {
-		return "", fmt.Errorf("%w: asr upstream error: %s", ErrInvalidResponse, sanitizeErrorSnippet([]byte(parsed.Error)))
+		return "", fmt.Errorf("%w: asr upstream error: %s", ErrInvalidResponse, sanitizeErrorSnippetWithSecrets([]byte(parsed.Error), a.authToken))
 	}
 	if err := validateTranscriptText(parsed.Text, string(raw)); err != nil {
 		return "", err
@@ -476,7 +476,7 @@ func (a *LiveASR) callCLI(ctx context.Context, wav []byte) (string, error) {
 	args = append(args, a.cliExtraArgs...)
 	out, err := a.cliExec(ctx, a.cliBinary, args, wav)
 	if err != nil {
-		return "", fmt.Errorf("asr: whisper-cli failed: %w", err)
+		return "", wrapRedactedError("asr: whisper-cli failed", err, a.authToken)
 	}
 	if len(out) > a.maxResponseBytes {
 		return "", fmt.Errorf("%w: cli output exceeded %d bytes", ErrResponseTooLarge, a.maxResponseBytes)

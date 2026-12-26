@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 )
@@ -206,10 +207,55 @@ func newDefaultHTTPClient() *http.Client {
 	return &http.Client{}
 }
 
+var (
+	reBearerSecret    = regexp.MustCompile(`(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{4,}`)
+	reKeyValueSecret  = regexp.MustCompile(`(?i)\b(api[_-]?key|access[_-]?token|auth[_-]?token|token|password|passwd|secret|authorization|x-api-key|x-ada-api-key)\s*([:=])\s*("[^"]*"|'[^']*'|[^\s,;}"']+)`)
+	reURLCredentials  = regexp.MustCompile(`(?i)(https?://)([^/\s@:]+:[^/\s@]+)@`)
+	reBase64WAVHeader = regexp.MustCompile(`UklGR[A-Za-z0-9+/=]{16,}`)
+)
+
+type redactedError struct {
+	err error
+	msg string
+}
+
+func (e *redactedError) Error() string { return e.msg }
+func (e *redactedError) Unwrap() error { return e.err }
+
+func wrapRedactedError(prefix string, err error, secrets ...string) error {
+	if err == nil {
+		return nil
+	}
+	return &redactedError{
+		err: err,
+		msg: prefix + ": " + redactSecrets(err.Error(), secrets...),
+	}
+}
+
+func redactSecrets(s string, secrets ...string) string {
+	out := s
+	for _, sec := range secrets {
+		t := strings.TrimSpace(sec)
+		if t != "" {
+			out = strings.ReplaceAll(out, t, "[REDACTED]")
+		}
+	}
+	out = reURLCredentials.ReplaceAllString(out, `${1}[REDACTED]@`)
+	out = reBearerSecret.ReplaceAllString(out, `${1} [REDACTED]`)
+	out = reKeyValueSecret.ReplaceAllString(out, `${1}${2}[REDACTED]`)
+	out = reBase64WAVHeader.ReplaceAllString(out, `[REDACTED_WAV]`)
+	return out
+}
+
 func sanitizeErrorSnippet(raw []byte) string {
+	return sanitizeErrorSnippetWithSecrets(raw)
+}
+
+func sanitizeErrorSnippetWithSecrets(raw []byte, secrets ...string) string {
 	s := strings.TrimSpace(string(raw))
 	s = strings.ReplaceAll(s, "\r", " ")
 	s = strings.ReplaceAll(s, "\n", " ")
+	s = redactSecrets(s, secrets...)
 	if len(s) > 256 {
 		s = s[:256] + "..."
 	}

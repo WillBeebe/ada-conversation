@@ -14,7 +14,7 @@ import (
 	"github.com/WillBeebe/ada-conversation/features/d3"
 )
 
-const c4PinnedCompilerDep = "github.com/WillBeebe/fari/wire v0.0.0-20261224061007-f0b860dd2fc2"
+const c4PinnedCompilerDep = "github.com/WillBeebe/fari/wire v0.2.0"
 
 func TestFari5C4PinnedRegeneration(t *testing.T) {
 	goModRaw, err := os.ReadFile("../../go.mod")

@@ -461,7 +461,7 @@ func (l *LiveLLM) Stream(ctx context.Context, req turn.LLMRequest, emit func(tok
 				canceledAtNS = &cAt
 				streamErr = ctx.Err()
 			} else {
-				streamErr = fmt.Errorf("llm: http request failed: %w", res.err)
+				streamErr = wrapRedactedError("llm: http request failed", res.err, l.authToken)
 			}
 		} else {
 			resp = res.resp
@@ -509,7 +509,7 @@ func (l *LiveLLM) Stream(ctx context.Context, req turn.LLMRequest, emit func(tok
 	// (bounded drain) or positive /slots idle confirmation before reporting release.
 	if resp.StatusCode != http.StatusOK {
 		errBody, releaseErr := l.confirmNon200Release(reqCancel, resp.Body)
-		streamErr = fmt.Errorf("%w: llm status %d: %s", ErrHTTPStatus, resp.StatusCode, sanitizeErrorSnippet(errBody))
+		streamErr = fmt.Errorf("%w: llm status %d: %s", ErrHTTPStatus, resp.StatusCode, sanitizeErrorSnippetWithSecrets(errBody, l.authToken))
 		endNS := l.clock.NowNS()
 		busyNS := maxInt64(0, endNS-startNS)
 		var releasedNS int64
@@ -588,7 +588,7 @@ readLoop:
 			if item.line != "" {
 				tok, isDone, hasFinish, parseErr := parseSSELine(item.line)
 				if parseErr != nil {
-					streamErr = parseErr
+					streamErr = wrapRedactedError("llm", parseErr, l.authToken)
 					needUnwind = true
 					break readLoop
 				}
@@ -638,7 +638,7 @@ readLoop:
 				if errors.Is(item.err, io.EOF) {
 					streamEOF = true
 				} else {
-					streamErr = fmt.Errorf("llm: stream read failed: %w", item.err)
+					streamErr = wrapRedactedError("llm: stream read failed", item.err, l.authToken)
 					needUnwind = true
 					readerAborted = true
 				}
@@ -794,7 +794,7 @@ func (l *LiveLLM) finishRecord(
 		Canceled:       canceled,
 	}
 	if streamErr != nil {
-		rec.Err = streamErr.Error()
+		rec.Err = redactSecrets(streamErr.Error(), l.authToken)
 	}
 	l.calls = append(l.calls, rec)
 	l.totalBusy += busyNS

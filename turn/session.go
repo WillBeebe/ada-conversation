@@ -13,7 +13,6 @@ import (
 	"github.com/WillBeebe/ada-conversation/features"
 	"github.com/WillBeebe/ada-conversation/features/a3"
 	"github.com/WillBeebe/ada-conversation/features/b3"
-	"github.com/WillBeebe/ada-conversation/features/c3"
 	"github.com/WillBeebe/ada-conversation/features/c4"
 	"github.com/WillBeebe/ada-conversation/features/e4"
 	"github.com/WillBeebe/ada-conversation/features/listen"
@@ -21,7 +20,6 @@ import (
 	"github.com/WillBeebe/ada-conversation/features/plan"
 	featuresruntime "github.com/WillBeebe/ada-conversation/features/runtime"
 )
-
 
 // Engine is the server-side conversation Coordinator integrating F1 Memoria, F2
 // readiness tracking, isolated DraftRegistry speculation, independent Wave 1-3
@@ -183,9 +181,9 @@ func (e *Engine) Config() EngineConfig {
 	cfg.Features = e.Features()
 	return cfg
 }
-func (e *Engine) Registry() *DraftRegistry   { return e.registry }
-func (e *Engine) F1Store() *f1.SessionStore  { return e.f1Store }
-func (e *Engine) Clock() Clock               { return e.clock }
+func (e *Engine) Registry() *DraftRegistry  { return e.registry }
+func (e *Engine) F1Store() *f1.SessionStore { return e.f1Store }
+func (e *Engine) Clock() Clock              { return e.clock }
 
 // NewSession allocates a fresh session with an unguessable UUID.
 func (e *Engine) NewSession(userID string) (sessionID string, epoch uint64, generation uint64) {
@@ -193,27 +191,39 @@ func (e *Engine) NewSession(userID string) (sessionID string, epoch uint64, gene
 		userID = "user-local"
 	}
 	sid := NewUUID()
-	s := e.getOrCreateSession(userID, sid)
+	s, ok := e.getOrCreateSession(userID, sid)
+	if !ok {
+		return "", 0, 0
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return sid, s.f1Mem.Epoch(), s.generation
 }
 
-func (e *Engine) getOrCreateSession(userID, sessionID string) *sessionState {
+func (e *Engine) getOrCreateSession(userID, sessionID string) (*sessionState, bool) {
 	if userID == "" {
 		userID = "user-local"
+	}
+	if e.isClosed() {
+		return nil, false
 	}
 	e.mu.RLock()
 	if s, ok := e.sessions[sessionID]; ok {
 		e.mu.RUnlock()
-		return s
+		if e.isClosed() {
+			return nil, false
+		}
+		return s, true
 	}
 	e.mu.RUnlock()
 
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	if e.isClosed() {
+		return nil, false
+	}
 	if s, ok := e.sessions[sessionID]; ok {
-		return s
+		return s, true
 	}
 	f1Mem := e.f1Store.GetOrCreate(userID, sessionID)
 	f1Mem.SetModel(e.cfg.Model)
@@ -239,7 +249,7 @@ func (e *Engine) getOrCreateSession(userID, sessionID string) *sessionState {
 		c4Decoder:         c4.NewSideChannelDecoder(c4.DictConfig{Name: c4.ArmLRU256, Enabled: true, Cap: c4.Cap256, Eviction: c4.EvictionLRU, MinRepeats: c4.DefaultMinRepeats}),
 	}
 	e.sessions[sessionID] = s
-	return s
+	return s, true
 }
 
 func (e *Engine) getSession(sessionID string) (*sessionState, bool) {
@@ -280,7 +290,10 @@ func (e *Engine) SetSessionModel(sessionID, model string) error {
 	if err != nil {
 		return err
 	}
-	s := e.getOrCreateSession("", sessionID)
+	s, ok := e.getOrCreateSession("", sessionID)
+	if !ok {
+		return ErrEngineClosed
+	}
 	s.mu.Lock()
 	s.model = resolved
 	s.f1Mem.SetModel(resolved)
@@ -290,7 +303,10 @@ func (e *Engine) SetSessionModel(sessionID, model string) error {
 
 // SetSessionPromptFingerprint updates the prompt/settings fingerprint for sessionID.
 func (e *Engine) SetSessionPromptFingerprint(sessionID, fp string) {
-	s := e.getOrCreateSession("", sessionID)
+	s, ok := e.getOrCreateSession("", sessionID)
+	if !ok {
+		return
+	}
 	s.mu.Lock()
 	s.promptFingerprint = fp
 	s.mu.Unlock()
@@ -298,7 +314,10 @@ func (e *Engine) SetSessionPromptFingerprint(sessionID, fp string) {
 
 // SetF2Readiness records F2 microphone readiness state and optional trace for sessionID.
 func (e *Engine) SetF2Readiness(sessionID string, ready bool, trace *f2.Trace) {
-	s := e.getOrCreateSession("", sessionID)
+	s, ok := e.getOrCreateSession("", sessionID)
+	if !ok {
+		return
+	}
 	s.mu.Lock()
 	s.f2Ready = ready
 	if trace != nil {
@@ -338,12 +357,13 @@ func (e *Engine) recordDraftFailure(sessionID string, reason string) {
 	if !ok {
 		return
 	}
+	safeCode := sanitizeTelemetryCode(reason)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.consecutiveFailures++
 	if s.consecutiveFailures >= e.cfg.MaxConsecutiveDraftFailures && !s.specDegraded {
 		s.specDegraded = true
-		s.diagnostic = fmt.Sprintf("speculation_fallback_s0: repeated draft failures (%s)", reason)
+		s.diagnostic = fmt.Sprintf("speculation_fallback_s0: repeated draft failures (%s)", safeCode)
 	}
 }
 
@@ -383,6 +403,9 @@ func (e *Engine) getOrCreateMeta(sessionID, turnID string) *turnPreMeta {
 // Preview handles POST /preview: reads an immutable snapshot of acknowledged
 // history + F1 state (zero mutation!) and reserves a bounded speculative draft.
 func (e *Engine) Preview(req PreviewRequest) (PreviewResponse, error) {
+	if e.isClosed() {
+		return PreviewResponse{Reason: "engine_closed"}, ErrEngineClosed
+	}
 	if err := e.checkVersion(req.Version); err != nil {
 		return PreviewResponse{Reason: "unsupported_version"}, err
 	}
@@ -413,13 +436,20 @@ func (e *Engine) Preview(req PreviewRequest) (PreviewResponse, error) {
 	}
 	e.mu.Unlock()
 
-	s := e.getOrCreateSession(req.UserID, req.SessionID)
+	s, ok := e.getOrCreateSession(req.UserID, req.SessionID)
+	if !ok {
+		return PreviewResponse{Reason: "engine_closed"}, ErrEngineClosed
+	}
 
 	sw := e.Features()
 	foundationSw := sw.FoundationSwitches()
 
 	// Read immutable snapshot under session lock, NEVER mutating session or F1 state!
 	s.mu.Lock()
+	if s.closed || e.isClosed() {
+		s.mu.Unlock()
+		return PreviewResponse{Reason: "engine_closed"}, ErrEngineClosed
+	}
 	finalOrAckPending := s.activeFinalTurn != "" || len(s.pending) > 0 || s.finalizedTurns[req.TurnID] || s.stoppedTurns[req.TurnID]
 	specEnabled := e.cfg.SpeculationEnabled && arm != capture.ArmS0 && !s.specDegraded
 	f1Snap := s.f1Mem.Snapshot()
@@ -568,6 +598,12 @@ func (e *Engine) Ask(ctx context.Context, req AskRequest, emit func(StreamEvent)
 		tel.FinalRevision = *req.Revision
 	}
 
+	if e.isClosed() {
+		tel.Disposition = "closed"
+		tel.ErrorCount++
+		tel.ErrorCode = "engine_closed"
+		return tel, ErrEngineClosed
+	}
 	if err := e.checkVersion(req.Version); err != nil {
 		tel.Disposition = "error"
 		tel.ErrorCount++
@@ -619,7 +655,13 @@ func (e *Engine) Ask(ctx context.Context, req AskRequest, emit func(StreamEvent)
 		return tel, ErrInvalidRequest
 	}
 
-	s := e.getOrCreateSession(req.UserID, req.SessionID)
+	s, ok := e.getOrCreateSession(req.UserID, req.SessionID)
+	if !ok {
+		tel.Disposition = "closed"
+		tel.ErrorCount++
+		tel.ErrorCode = "engine_closed"
+		return tel, ErrEngineClosed
+	}
 
 	// Merge pre-turn preview/revoke telemetry.
 	tk := turnKey{sessionID: req.SessionID, turnID: req.TurnID}
@@ -639,6 +681,13 @@ func (e *Engine) Ask(ctx context.Context, req AskRequest, emit func(StreamEvent)
 
 	// Atomically claim single final ownership per turn under session lock.
 	s.mu.Lock()
+	if s.closed || e.isClosed() {
+		s.mu.Unlock()
+		tel.Disposition = "closed"
+		tel.ErrorCount++
+		tel.ErrorCode = "engine_closed"
+		return tel, ErrEngineClosed
+	}
 	if s.finalizedTurns[req.TurnID] {
 		s.mu.Unlock()
 		tel.Disposition = "duplicate"
@@ -826,6 +875,11 @@ func (e *Engine) Ask(ctx context.Context, req AskRequest, emit func(StreamEvent)
 					markFailedNoAck("canceled", turnCtx.Err().Error(), job.Revision())
 					return tel, turnCtx.Err()
 				}
+				if errors.Is(asrErr, ErrEmptyTranscript) {
+					tel.Disposition = "no_speech"
+					markFailedNoAck("empty_transcript", ErrEmptyTranscript.Error(), job.Revision())
+					return tel, ErrEmptyTranscript
+				}
 				if CanRetryAdopted(outwardCount > 0, retriesUsed) {
 					retriesUsed++
 					tel.RetryCount++
@@ -877,6 +931,11 @@ func (e *Engine) Ask(ctx context.Context, req AskRequest, emit func(StreamEvent)
 					tel.CancellationNS = tsPtr(e.clock.NowNS())
 					markFailedNoAck("canceled", turnCtx.Err().Error(), job.Revision())
 					return tel, turnCtx.Err()
+				}
+				if errors.Is(nextErr, ErrEmptyTranscript) {
+					tel.Disposition = "no_speech"
+					markFailedNoAck("empty_transcript", ErrEmptyTranscript.Error(), job.Revision())
+					return tel, ErrEmptyTranscript
 				}
 				if CanRetryAdopted(outwardCount > 0, retriesUsed) {
 					retriesUsed++
@@ -1019,6 +1078,11 @@ freshPath:
 			return tel, asrErr
 		}
 		transcript = asrRes.Transcript
+		if strings.TrimSpace(transcript) == "" {
+			tel.Disposition = "no_speech"
+			markFailedNoAck("empty_transcript", ErrEmptyTranscript.Error(), finalRev)
+			return tel, ErrEmptyTranscript
+		}
 	}
 
 	if err := sendOutward(EventHeard, transcript, "", "", finalRev); err != nil {
@@ -1046,210 +1110,6 @@ freshPath:
 		return tel, err
 	}
 	return tel, nil
-}
-
-func (e *Engine) populatePromotedPTelemetry(tel *TurnTelemetry, js DraftStats) {
-	tel.PreviewQueueNS = copyTS(js.QueueNS)
-	tel.PreviewASRStartNS = copyTS(js.ASRStartNS)
-	tel.PreviewASREndNS = copyTS(js.ASREndNS)
-	tel.PreviewFirstQwenNS = copyTS(js.FirstQwenNS)
-	tel.FinalFirstQwenNS = copyTS(js.FirstQwenNS)
-	tel.SlotReleaseNS = copyTS(js.SlotReleaseNS)
-	tel.ASRBusyMS += float64(js.ASRRes.BusyNS) / 1e6
-	tel.QwenBusyMS += float64(js.LLMRes.BusyNS) / 1e6
-	tel.SlotBlockingMS += float64(js.ASRRes.SlotWaitNS+js.LLMRes.SlotWaitNS) / 1e6
-	tel.BufferedEventBytes = js.PeakBufferedBytes
-	tel.TokensEmitted = js.LLMRes.TokensEmitted
-	tel.F1SuppressedCount = js.F1SuppressedCount
-	tel.F1FallbackUsed = js.F1FallbackUsed
-
-	if js.PromotedAtNS != nil {
-		if js.FirstQwenNS != nil && *js.FirstQwenNS < *js.PromotedAtNS {
-			tel.UsefulQwenLeadMS = float64(*js.PromotedAtNS-*js.FirstQwenNS) / 1e6
-		} else if js.ASREndNS == nil || *js.ASREndNS > *js.PromotedAtNS {
-			tel.NoProgressPromotion = true
-		}
-	}
-}
-
-func (e *Engine) runFinalLLM(
-	ctx context.Context,
-	s *sessionState,
-	binding ContextBinding,
-	turnID string,
-	rev int,
-	transcript string,
-	history []Exchange,
-	f1Snap f1.MemorySnapshot,
-	tel *TurnTelemetry,
-	sendOutward func(typ EventType, text, errMsg, code string, rev int) error,
-) (string, error) {
-	pctx := f1.BuildProviderContext(f1Snap)
-	if binding.FoundationFeatures.C3 {
-		s.mu.Lock()
-		c2Facts := s.c2Facts
-		b2DAG := s.b2DAG
-		s.mu.Unlock()
-		var dagForC3 *plan.PlanDAG
-		if binding.FoundationFeatures.B2 {
-			dagForC3 = b2DAG
-		}
-		var factsForC3 *memory.FactIndex
-		if binding.FoundationFeatures.C2 {
-			factsForC3 = c2Facts
-		}
-		c3Turns := make([]c3.ContextTurn, 0, len(history))
-		for i, ex := range history {
-			c3Turns = append(c3Turns, c3.ContextTurn{
-				TurnID:       ex.TurnID,
-				TurnIndex:    i + 1,
-				SessionID:    binding.SessionID,
-				Epoch:        ex.Epoch,
-				UserText:     ex.UserText,
-				AdaText:      ex.AssistantText,
-				Acknowledged: true,
-			})
-		}
-		sel := c3.NewSelectorBudgeted(c3.Budget256)
-		pkt, selErr := sel.Select(c3.SelectionRequest{
-			SessionID:        binding.SessionID,
-			Epoch:            binding.Epoch,
-			CurrentTurnIndex: len(history) + 1,
-			Query:            transcript,
-			History:          c3Turns,
-			Facts:            factsForC3,
-			PlanDAG:          dagForC3,
-			ProviderContext:  &pctx,
-		})
-		if selErr == nil {
-			tel.C3BudgetTokens = pkt.BudgetTokens
-			tel.C3SelectedTokens = pkt.Tokens
-			if strings.TrimSpace(pkt.Text) != "" {
-				pctx.Summary = pkt.Text
-			}
-		}
-	}
-	if binding.FoundationFeatures.C1 {
-		s.mu.Lock()
-		c1Matcher := s.c1Matcher
-		s.mu.Unlock()
-		if c1Matcher != nil {
-			ev := c1Matcher.Evaluate(transcript)
-			if ev.Action == memory.ActionBlock {
-				tel.C1RepeatedBlocked = true
-			}
-		}
-	}
-	guard := f1.NewStreamGuard(f1.GuardConfig{
-		Enabled: binding.F1Enabled,
-		Topic:   transcript,
-		Session: s.f1Mem,
-		Epoch:   binding.Epoch,
-		TurnID:  turnID,
-		IsDraft: false,
-		RetryFn: func(req f1.RetryRequest) (string, error) {
-			var b strings.Builder
-			rRes, rErr := e.llm.Stream(ctx, LLMRequest{
-				SessionID:         binding.SessionID,
-				TurnID:            turnID,
-				Revision:          rev,
-				IsDraft:           false,
-				Model:             binding.Model,
-				PromptFingerprint: binding.PromptFingerprint,
-				Transcript:        transcript,
-				History:           history,
-				ProviderContext:   pctx,
-				RetryInstruction:  req.Instruction,
-				MaxTokens:         e.cfg.MaxAnswerTokens,
-			}, func(tok string) error {
-				b.WriteString(tok)
-				return nil
-			})
-			tel.QwenBusyMS += float64(rRes.BusyNS) / 1e6
-			tel.TokensEmitted += rRes.TokensEmitted
-			return b.String(), rErr
-		},
-	})
-
-	clauseSplitter := newClauseEmitter(binding.FoundationFeatures.B1)
-	llmRes, llmErr := e.llm.Stream(ctx, LLMRequest{
-		SessionID:         binding.SessionID,
-		TurnID:            turnID,
-		Revision:          rev,
-		IsDraft:           false,
-		Model:             binding.Model,
-		PromptFingerprint: binding.PromptFingerprint,
-		Transcript:        transcript,
-		History:           history,
-		ProviderContext:   pctx,
-		MaxTokens:         e.cfg.MaxAnswerTokens,
-	}, func(tok string) error {
-		if tel.FinalFirstQwenNS == nil {
-			tel.FinalFirstQwenNS = tsPtr(e.clock.NowNS())
-		}
-		accepted := guard.Push(tok)
-		for _, delta := range accepted {
-			if err := sendOutward(EventDelta, delta, "", "", rev); err != nil {
-				return err
-			}
-			for _, phrase := range clauseSplitter.Push(delta) {
-				if err := sendOutward(EventPhrase, phrase, "", "", rev); err != nil {
-					return err
-				}
-			}
-		}
-		return nil
-	})
-
-	tel.QwenBusyMS += float64(llmRes.BusyNS) / 1e6
-	tel.SlotBlockingMS += float64(llmRes.SlotWaitNS) / 1e6
-	tel.TokensEmitted += llmRes.TokensEmitted
-	if llmRes.SlotReleasedNS > 0 {
-		tel.SlotReleaseNS = tsPtr(llmRes.SlotReleasedNS)
-	}
-	if llmRes.CanceledAtNS != nil {
-		tel.CancellationNS = copyTS(llmRes.CanceledAtNS)
-	}
-	if llmErr != nil {
-		return "", llmErr
-	}
-
-	flushRes, flushErr := guard.Flush()
-	if flushErr != nil {
-		return "", flushErr
-	}
-	tel.F1SuppressedCount = flushRes.OpenerSuppressedCount
-	tel.F1FallbackUsed = flushRes.FallbackUsed
-
-	for _, delta := range flushRes.EmittedDeltas {
-		if err := sendOutward(EventDelta, delta, "", "", rev); err != nil {
-			return "", err
-		}
-		for _, phrase := range clauseSplitter.Push(delta) {
-			if err := sendOutward(EventPhrase, phrase, "", "", rev); err != nil {
-				return "", err
-			}
-		}
-	}
-	for _, tail := range clauseSplitter.FlushAll() {
-		if tail != "" {
-			if err := sendOutward(EventPhrase, tail, "", "", rev); err != nil {
-				return "", err
-			}
-		}
-	}
-	if binding.FoundationFeatures.C1 {
-		s.mu.Lock()
-		c1Matcher := s.c1Matcher
-		s.mu.Unlock()
-		if c1Matcher != nil && strings.TrimSpace(flushRes.AcceptedText) != "" {
-			c1Matcher.RecordAsked(turnID, flushRes.AcceptedText)
-		}
-	}
-	if flushRes.Status == f1.GuardRequestRetry {
-		return "", fmt.Errorf("f1 guard requested retry: no non-repetitive answer available")
-	}
-	return flushRes.AcceptedText, nil
 }
 
 // MarkPresented handles POST /presented for F1 presentation suppression only.
@@ -1351,10 +1211,16 @@ func (e *Engine) Clear(sessionID string) (ClearResponse, error) {
 	if !ValidateID(sessionID) {
 		return ClearResponse{}, ErrInvalidRequest
 	}
+	if e.isClosed() {
+		return ClearResponse{}, ErrEngineClosed
+	}
 	nowNS := e.clock.NowNS()
 	e.registry.ClearSession(sessionID)
 
-	s := e.getOrCreateSession("", sessionID)
+	s, ok := e.getOrCreateSession("", sessionID)
+	if !ok {
+		return ClearResponse{}, ErrEngineClosed
+	}
 	var cancelFn context.CancelFunc
 	var promotedJob *DraftJob
 

@@ -235,6 +235,8 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		switch {
+		case errors.Is(err, ErrEngineClosed):
+			writeJSONError(w, http.StatusServiceUnavailable, "engine_closed", err.Error())
 		case errors.Is(err, ErrFenceCapacityFull):
 			writeJSONError(w, http.StatusServiceUnavailable, "fence_capacity_full", err.Error())
 		case errors.Is(err, ErrUnsupportedModel):
@@ -334,6 +336,8 @@ func (s *Server) handleAsk(w http.ResponseWriter, r *http.Request) {
 	}, emit)
 	if err != nil && !headerWritten {
 		switch {
+		case errors.Is(err, ErrEngineClosed):
+			writeJSONError(w, http.StatusServiceUnavailable, "engine_closed", err.Error())
 		case errors.Is(err, ErrDuplicateFinal):
 			writeJSONError(w, http.StatusConflict, "duplicate_final", err.Error())
 		case errors.Is(err, ErrTurnStopped):

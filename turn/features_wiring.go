@@ -1,6 +1,7 @@
 package turn
 
 import (
+	"context"
 	"fmt"
 	"sync"
 
@@ -156,14 +157,62 @@ func (e *Engine) RollbackAllFeatures() {
 	e.retireD3Handle(retired)
 }
 
-// Close marks the Engine closed, atomically disables isolated D3 rendering, and
-// waits for all active and retiring D3 worker goroutines to exit cleanly.
+func (e *Engine) isClosed() bool {
+	e.featureMu.RLock()
+	defer e.featureMu.RUnlock()
+	return e.closed
+}
+
+// Close marks the Engine closed, closes DraftRegistry to reject and cancel
+// speculative previews, cancels active turns, atomically disables isolated D3
+// rendering, and waits for all active and retiring D3 worker goroutines to exit
+// cleanly. Safe to call repeatedly.
 func (e *Engine) Close() {
 	e.featureMu.Lock()
 	e.closed = true
 	e.features.D3 = false
 	retired := e.detachD3Locked()
 	e.featureMu.Unlock()
+
+	var nowNS int64
+	if e.clock != nil {
+		nowNS = e.clock.NowNS()
+	}
+
+	if e.registry != nil {
+		e.registry.Close()
+	}
+
+	e.mu.Lock()
+	sessions := make([]*sessionState, 0, len(e.sessions))
+	for _, s := range e.sessions {
+		sessions = append(sessions, s)
+	}
+	e.mu.Unlock()
+
+	var cancels []context.CancelFunc
+	var promoted []*DraftJob
+	for _, s := range sessions {
+		s.mu.Lock()
+		s.closed = true
+		if s.activeFinalCancel != nil {
+			cancels = append(cancels, s.activeFinalCancel)
+			s.activeFinalCancel = nil
+		}
+		if s.activePromotedJob != nil {
+			promoted = append(promoted, s.activePromotedJob)
+			s.activePromotedJob = nil
+		}
+		s.activeFinalTurn = ""
+		s.generation++
+		s.mu.Unlock()
+	}
+	for _, fn := range cancels {
+		fn()
+	}
+	for _, job := range promoted {
+		job.CancelPromoted(nowNS, ErrEngineClosed)
+	}
 
 	e.retireD3Handle(retired)
 	e.d3RetireWG.Wait()
@@ -217,7 +266,10 @@ func (e *Engine) SessionPlanDAG(sessionID string) (*plan.PlanDAG, bool) {
 	if !e.FoundationFeatures().B2 {
 		return nil, false
 	}
-	s := e.getOrCreateSession("", sessionID)
+	s, ok := e.getOrCreateSession("", sessionID)
+	if !ok {
+		return nil, false
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.b2DAG, true
@@ -245,7 +297,11 @@ func (e *Engine) EvaluateQuestionRepeat(sessionID, utterance string) memory.Inte
 		fb := memory.NewIntentMatcher(sessionID, memory.FallbackMatcherConfig())
 		return fb.Evaluate(utterance)
 	}
-	s := e.getOrCreateSession("", sessionID)
+	s, ok := e.getOrCreateSession("", sessionID)
+	if !ok {
+		fb := memory.NewIntentMatcher(sessionID, memory.FallbackMatcherConfig())
+		return fb.Evaluate(utterance)
+	}
 	s.mu.Lock()
 	matcher := s.c1Matcher
 	s.mu.Unlock()
@@ -258,7 +314,10 @@ func (e *Engine) StageSessionFact(sessionID, turnID string, req memory.FactWrite
 	if !e.FoundationFeatures().C2 {
 		return nil
 	}
-	s := e.getOrCreateSession("", sessionID)
+	s, ok := e.getOrCreateSession("", sessionID)
+	if !ok {
+		return ErrEngineClosed
+	}
 	s.mu.Lock()
 	epoch := s.f1Mem.Epoch()
 	facts := s.c2Facts
@@ -284,7 +343,10 @@ func (e *Engine) RecallSessionFact(sessionID, questionKey string) (memory.FactRe
 // SelectContextPacket selects a bounded C3 ContextPacket for sessionID when
 // Features.C3 is enabled, or uses c3.Last5TurnsFallback when C3 is off.
 func (e *Engine) SelectContextPacket(sessionID, query string) (c3.ContextPacket, error) {
-	s := e.getOrCreateSession("", sessionID)
+	s, ok := e.getOrCreateSession("", sessionID)
+	if !ok {
+		return c3.ContextPacket{}, ErrEngineClosed
+	}
 	s.mu.Lock()
 	epoch := s.f1Mem.Epoch()
 	f1Snap := s.f1Mem.Snapshot()
@@ -332,7 +394,10 @@ func (e *Engine) SelectContextPacket(sessionID, query string) (c3.ContextPacket,
 // a revision-scoped private channel using C4 living glyphs when Features.C4 is
 // enabled, or literal escape framing when C4 is off.
 func (e *Engine) EncodeDecodeSessionContextGlyphs(sessionID, turnID string, pkt c3.ContextPacket) (c4.EncodedFrame, string, error) {
-	s := e.getOrCreateSession("", sessionID)
+	s, ok := e.getOrCreateSession("", sessionID)
+	if !ok {
+		return c4.EncodedFrame{}, "", ErrEngineClosed
+	}
 	s.mu.Lock()
 	epoch := s.f1Mem.Epoch()
 	enc := s.c4Encoder

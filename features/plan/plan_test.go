@@ -12,7 +12,7 @@ import (
 	"github.com/WillBeebe/ada-conversation/features/plan/internal/planpolicy"
 )
 
-const planPinnedCompilerDep = "github.com/WillBeebe/fari/wire v0.0.0-20261224061007-f0b860dd2fc2"
+const planPinnedCompilerDep = "github.com/WillBeebe/fari/wire v0.2.0"
 
 func TestFari5PlanPinnedRegeneration(t *testing.T) {
 	goModRaw, err := os.ReadFile("../../go.mod")

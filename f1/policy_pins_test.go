@@ -12,7 +12,7 @@ import (
 	"github.com/WillBeebe/ada-conversation/f1/internal/f1policy"
 )
 
-const f1PinnedCompilerDep = "github.com/WillBeebe/fari/wire v0.0.0-20261224061007-f0b860dd2fc2"
+const f1PinnedCompilerDep = "github.com/WillBeebe/fari/wire v0.2.0"
 
 func TestFari5F1PinnedRegeneration(t *testing.T) {
 	goModRaw, err := os.ReadFile("../go.mod")

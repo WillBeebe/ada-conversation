@@ -32,13 +32,13 @@ const (
 )
 
 var (
-	ErrDraftSkipped       = errors.New("turn: speculative preview skipped")
-	ErrFenceCapacityFull  = errors.New("turn: fence capacity exhausted (fail-closed)")
-	ErrBufferOverflow     = errors.New("turn: draft event buffer exceeded 64 KiB cap")
-	ErrInvalidWAV         = errors.New("turn: invalid canonical 16 kHz mono PCM16 WAV")
-	ErrDraftFailed        = errors.New("turn: speculative draft failed")
-	ErrDraftRevoked       = errors.New("turn: speculative draft revoked")
-	ErrDraftExpired       = errors.New("turn: speculative draft expired")
+	ErrDraftSkipped      = errors.New("turn: speculative preview skipped")
+	ErrFenceCapacityFull = errors.New("turn: fence capacity exhausted (fail-closed)")
+	ErrBufferOverflow    = errors.New("turn: draft event buffer exceeded 64 KiB cap")
+	ErrInvalidWAV        = errors.New("turn: invalid canonical 16 kHz mono PCM16 WAV")
+	ErrDraftFailed       = errors.New("turn: speculative draft failed")
+	ErrDraftRevoked      = errors.New("turn: speculative draft revoked")
+	ErrDraftExpired      = errors.New("turn: speculative draft expired")
 )
 
 // DraftState describes the lifecycle stage of a speculative DraftJob.
@@ -173,7 +173,7 @@ func (d *DraftJob) State() DraftState {
 	return d.state
 }
 
-func (d *DraftJob) Revision() int { return d.revision }
+func (d *DraftJob) Revision() int    { return d.revision }
 func (d *DraftJob) Arm() capture.Arm { return d.arm }
 
 // Cancel cancels the draft's execution context and releases unpromoted buffers.
@@ -362,6 +362,7 @@ type DraftRegistry struct {
 	cfg RegistryConfig
 
 	mu             sync.Mutex
+	closed         bool
 	drafts         map[draftKey]*DraftJob
 	specJobs       map[*DraftJob]struct{} // unpromoted jobs currently live in RAM or running producer
 	fences         map[turnKey]*turnFence
@@ -440,6 +441,10 @@ func (r *DraftRegistry) AdmitPreview(
 	}
 
 	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		return PreviewAdmitResult{Admitted: false, Reason: "engine_closed"}, ErrEngineClosed
+	}
 	r.reapExpiredLocked(nowNS)
 
 	tk := turnKey{sessionID: snap.Binding.SessionID, turnID: turnID}
@@ -596,11 +601,11 @@ func (r *DraftRegistry) Revoke(sessionID, turnID string, revision int) (revokedC
 
 // ClaimResult describes the atomic /ask claim outcome.
 type ClaimResult struct {
-	Promoted         bool
-	Job              *DraftJob
-	DiscardReason    string
-	DiscardedCount   int
-	AttemptCount     int
+	Promoted       bool
+	Job            *DraftJob
+	DiscardReason  string
+	DiscardedCount int
+	AttemptCount   int
 }
 
 // ClaimFinal atomically seals (sessionID, turnID) against further previews and
@@ -827,6 +832,48 @@ func (r *DraftRegistry) ClearSession(sessionID string) int {
 	return len(toCancel)
 }
 
+// Close marks the DraftRegistry closed, cancels and releases all active
+// unpromoted drafts, seals existing fences, and rejects any subsequent
+// AdmitPreview calls with ErrEngineClosed.
+func (r *DraftRegistry) Close() {
+	nowNS := r.cfg.Clock.NowNS()
+	var toCancel []*DraftJob
+	seen := make(map[*DraftJob]struct{})
+
+	r.mu.Lock()
+	r.closed = true
+	for dk, job := range r.drafts {
+		delete(r.drafts, dk)
+		r.releaseDraftMemLocked(job)
+		if _, ok := seen[job]; !ok {
+			seen[job] = struct{}{}
+			toCancel = append(toCancel, job)
+		}
+	}
+	for job := range r.specJobs {
+		job.mu.Lock()
+		promoted := job.promoted
+		job.mu.Unlock()
+		if !promoted {
+			r.releaseDraftMemLocked(job)
+			if _, ok := seen[job]; !ok {
+				seen[job] = struct{}{}
+				toCancel = append(toCancel, job)
+			}
+		}
+	}
+	for _, f := range r.fences {
+		f.closed = true
+		f.updatedAtNS = nowNS
+	}
+	r.mu.Unlock()
+
+	for _, job := range toCancel {
+		job.Cancel(nowNS, DraftDiscarded, ErrEngineClosed)
+		r.cleanupExitedSpecJob(job)
+	}
+}
+
 // ReapExpired sweeps and cancels all unpromoted drafts past UnclaimedTTLNS.
 func (r *DraftRegistry) ReapExpired() int {
 	nowNS := r.cfg.Clock.NowNS()
@@ -1006,6 +1053,8 @@ func (r *DraftRegistry) runDraftProducer(ctx context.Context, job *DraftJob, wav
 		asrBusyMS := float64(job.asrRes.BusyNS) / 1e6
 		llmBusyMS := float64(job.llmRes.BusyNS) / 1e6
 		isDiscarded := !promoted && (job.canceled || job.err != nil)
+		jobErr := job.err
+		jobErrCode := job.errCode
 		job.cond.Broadcast()
 		job.mu.Unlock()
 
@@ -1021,17 +1070,23 @@ func (r *DraftRegistry) runDraftProducer(ctx context.Context, job *DraftJob, wav
 			if !promoted {
 				r.releaseDraftMemLocked(job)
 			}
-		} else if job.err != nil && !promoted {
+		} else if jobErr != nil && !promoted {
 			delete(r.drafts, dk)
 			delete(r.specJobs, job)
 			r.releaseDraftMemLocked(job)
 		}
 		onFail := r.onDraftFailure
-		jobErr := job.err
 		r.mu.Unlock()
 
-		if onFail != nil && jobErr != nil && !errors.Is(jobErr, ErrDraftRevoked) && !errors.Is(jobErr, ErrDraftExpired) && !errors.Is(jobErr, context.Canceled) {
-			onFail(job.sessionID, jobErr.Error())
+		if onFail != nil && jobErr != nil &&
+			!errors.Is(jobErr, ErrDraftRevoked) &&
+			!errors.Is(jobErr, ErrDraftExpired) &&
+			!errors.Is(jobErr, ErrEmptyTranscript) &&
+			!errors.Is(jobErr, context.Canceled) {
+			if jobErrCode == "" {
+				jobErrCode = "draft_failed"
+			}
+			onFail(job.sessionID, jobErrCode)
 		}
 
 		close(job.producerDone)
@@ -1047,6 +1102,10 @@ func (r *DraftRegistry) runDraftProducer(ctx context.Context, job *DraftJob, wav
 		Hint:      job.hint,
 	})
 
+	if asrErr == nil && strings.TrimSpace(asrRes.Transcript) == "" {
+		asrErr = ErrEmptyTranscript
+	}
+
 	job.mu.Lock()
 	job.asrDone = true
 	job.asrRes = asrRes
@@ -1060,7 +1119,11 @@ func (r *DraftRegistry) runDraftProducer(ctx context.Context, job *DraftJob, wav
 	}
 	if asrErr != nil {
 		job.err = asrErr
-		job.errCode = "asr_error"
+		if errors.Is(asrErr, ErrEmptyTranscript) {
+			job.errCode = "empty_transcript"
+		} else {
+			job.errCode = "asr_error"
+		}
 		if !job.promoted {
 			job.state = DraftFailed
 		}
