@@ -280,9 +280,9 @@ func verifyCrossLanguageJSWASMParity(t *testing.T, baseSpecs []browser.GoldenWAV
 	)
 
 	type nativeExpectation struct {
-		events         []capture.Event
+		events          []capture.Event
 		directCanonical []byte
-		expectedFrames int
+		expectedFrames  int
 	}
 	nativeByID := make(map[string]nativeExpectation, len(specs))
 	req := jsParityRequest{Fixtures: make([]jsParityFixture, 0, len(specs))}

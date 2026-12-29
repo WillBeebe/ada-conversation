@@ -550,4 +550,3 @@ func calcFrameRMS(frame []float32) float64 {
 func round6(v float64) float64 {
 	return math.Round(v*1e6) / 1e6
 }
-

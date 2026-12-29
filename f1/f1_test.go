@@ -768,4 +768,3 @@ func TestProviderContextSummary(t *testing.T) {
 		t.Fatalf("unexpected provider context: %+v", ctx)
 	}
 }
-

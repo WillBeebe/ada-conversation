@@ -763,4 +763,3 @@ func (b *RollingHistoryBaseline) Recall(questionKey string) (FactRecord, bool) {
 	}
 	return FactRecord{}, false
 }
-

@@ -880,16 +880,16 @@ type FakeQwen struct {
 	onToken            func(req LLMRequest, idx int, token string)
 	onRelease          func(rec LLMCallRecord)
 
-	callSeq          int
-	calls            []LLMCallRecord
-	draftCalls       int
-	finalCalls       int
-	canceledCalls    int
-	totalBusy        int64
-	discardBusy      int64
-	totalCancelLag   int64
-	totalSlotWait    int64
-	totalTokensEmit  int
+	callSeq         int
+	calls           []LLMCallRecord
+	draftCalls      int
+	finalCalls      int
+	canceledCalls   int
+	totalBusy       int64
+	discardBusy     int64
+	totalCancelLag  int64
+	totalSlotWait   int64
+	totalTokensEmit int
 }
 
 // NewFakeQwen constructs a deterministic FakeQwen backed by clock.

@@ -102,9 +102,9 @@ func (p NexumAudioPacketV1) WireBytes() int64 {
 
 // NetworkProfile configures one-way network delay and uplink bandwidth.
 type NetworkProfile struct {
-	Name         string  `json:"name"`
+	Name          string  `json:"name"`
 	OneWayDelayMS float64 `json:"one_way_delay_ms"`
-	BandwidthBPS float64 `json:"bandwidth_bps"`
+	BandwidthBPS  float64 `json:"bandwidth_bps"`
 }
 
 // DefaultE2NetworkProfiles returns the two canonical E2 network delay profiles:
@@ -120,11 +120,11 @@ func DefaultE2NetworkProfiles() []NetworkProfile {
 // or persistent prefix/context mismatch into a transport exchange.
 type FaultProfile struct {
 	ReorderPackets     bool `json:"reorder_packets"`
-	DropSeqIndex       int  `json:"drop_seq_index"`       // >= 0 drops that packet index once (recoverable via retransmit)
-	DuplicateSeqIndex  int  `json:"duplicate_seq_index"`  // >= 0 duplicates that packet index
-	TruncateSeqIndex   int  `json:"truncate_seq_index"`   // >= 0 truncates that packet index once (detected & retransmitted)
-	PersistentMismatch bool `json:"persistent_mismatch"`  // forces reuse rejection -> single full-WAV fallback
-	CorruptContext     bool `json:"corrupt_context"`      // marks resampling context invalid -> single full-WAV fallback
+	DropSeqIndex       int  `json:"drop_seq_index"`      // >= 0 drops that packet index once (recoverable via retransmit)
+	DuplicateSeqIndex  int  `json:"duplicate_seq_index"` // >= 0 duplicates that packet index
+	TruncateSeqIndex   int  `json:"truncate_seq_index"`  // >= 0 truncates that packet index once (detected & retransmitted)
+	PersistentMismatch bool `json:"persistent_mismatch"` // forces reuse rejection -> single full-WAV fallback
+	CorruptContext     bool `json:"corrupt_context"`     // marks resampling context invalid -> single full-WAV fallback
 }
 
 // NoFaults returns a clean FaultProfile with all fault indexes disabled.
@@ -801,4 +801,3 @@ func simulateChannelDelivery(pkts []NexumAudioPacketV1, net NetworkProfile, faul
 // ---------------------------------------------------------------------------
 // E2 study runner: 20 short + 20 long recordings x 2 delays + fault injection + 100%-miss
 // ---------------------------------------------------------------------------
-

@@ -975,13 +975,13 @@ func TestLiveLLM_CancelUnwindLagViaSlotsPoll(t *testing.T) {
 
 	draftCtx, draftCancel := context.WithCancel(context.Background())
 	var (
-		draftRes     turn.LLMResult
-		draftErr     error
-		draftTokCnt  atomic.Int32
-		finalRes     turn.LLMResult
-		finalErr     error
-		finalToks    []string
-		wg           sync.WaitGroup
+		draftRes    turn.LLMResult
+		draftErr    error
+		draftTokCnt atomic.Int32
+		finalRes    turn.LLMResult
+		finalErr    error
+		finalToks   []string
+		wg          sync.WaitGroup
 	)
 	twoToksSeen := make(chan struct{})
 	var twoToksOnce sync.Once

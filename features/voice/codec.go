@@ -112,10 +112,10 @@ func AxisSpecs() [AxisCount]AxisSpec {
 // PrecisionProfile specifies the per-axis quantization cardinality and wire mode.
 // Exported for D2, D3, and E3.
 type PrecisionProfile struct {
-	Name           string                      `json:"name"`
-	Levels         [AxisCount]PrecisionLevel   `json:"levels"`
-	UseMillionWord bool                        `json:"use_million_word"`
-	ScaleVersion   uint16                      `json:"scale_version"`
+	Name           string                    `json:"name"`
+	Levels         [AxisCount]PrecisionLevel `json:"levels"`
+	UseMillionWord bool                      `json:"use_million_word"`
+	ScaleVersion   uint16                    `json:"scale_version"`
 }
 
 // BitsPerPhone returns the total payload bits per phone under profile.

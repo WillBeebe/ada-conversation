@@ -1070,4 +1070,3 @@ func detectBroadTopic(tokens map[string]bool) string {
 		return ""
 	}
 }
-
