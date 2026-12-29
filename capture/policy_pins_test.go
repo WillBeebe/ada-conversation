@@ -12,7 +12,7 @@ import (
 	"github.com/WillBeebe/ada-conversation/capture/internal/capolicy"
 )
 
-const capturePinnedCompilerDep = "github.com/WillBeebe/fari/wire v0.2.0"
+const capturePinnedCompilerDep = "github.com/WillBeebe/fari/wire v0.3.2"
 
 func TestFari5CapturePinnedRegeneration(t *testing.T) {
 	goModRaw, err := os.ReadFile("../go.mod")

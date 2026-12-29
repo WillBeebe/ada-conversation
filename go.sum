@@ -1,9 +1,9 @@
-github.com/WillBeebe/comlink v1.7.0 h1:y8sXKvG4bTqRnub4lpY2WgWJN6JY/EXzDEzEWBqN3z4=
-github.com/WillBeebe/comlink v1.7.0/go.mod h1:YgVtgLCTqdxpK5PHM8gU/1RMSySZ9zxyPUTEB2ZL7s8=
-github.com/WillBeebe/fari/wire v0.2.0 h1:E8qOHRuVkY+F+fZPkH+0kAc7BA2HuiBEmfrL2j4gjP8=
-github.com/WillBeebe/fari/wire v0.2.0/go.mod h1:vZprrpFSn5t6OVL6cRL6qccHYaqFjwM+Ezksnr3/jVE=
-github.com/WillBeebe/nexum/v3 v3.10.0 h1:iBTBdUpu60nZcGWm1X126BfjZhFvjBcfqpU4j7bcMKk=
-github.com/WillBeebe/nexum/v3 v3.10.0/go.mod h1:0ksbOnhXFtjbDvaE72p7gzo8XjcN/lWOdPxCkhXcrOQ=
+github.com/WillBeebe/comlink v1.8.1 h1:VKRdb3QGtQPmB4w6MGVA3U78wsWCnJJUtCKjAIl1WaU=
+github.com/WillBeebe/comlink v1.8.1/go.mod h1:jSRXlIdkyP1+AjgI9IMPrqqzXdwkUMb/kQqL8u7nr3g=
+github.com/WillBeebe/fari/wire v0.3.2 h1:0LNOaNOLYSOeiYC+IRVn+ri9xFqDiarajWpxcsSfuNg=
+github.com/WillBeebe/fari/wire v0.3.2/go.mod h1:v7vcOanyKeH4mtA1/a70GcMUFVcyYhViJmMj5LvpnVg=
+github.com/WillBeebe/nexum/v3 v3.12.1 h1:jsm7WwxzNdpQBPXr4OBZLciiZuBM8vbrq3PFtxZP+x0=
+github.com/WillBeebe/nexum/v3 v3.12.1/go.mod h1:oy+OgxW3GPH2IoJQBtXN30ZU/MXQuG5xp5lGm/CAEoY=
 github.com/google/jsonschema-go v0.4.2 h1:tmrUohrwoLZZS/P3x7ex0WAVknEkBZM46iALbcqoRA8=
 github.com/google/jsonschema-go v0.4.2/go.mod h1:r5quNTdLOYEz95Ru18zA0ydNbBuYoo9tgaYcxEYhJVE=
 github.com/modelcontextprotocol/go-sdk v1.4.1 h1:M4x9GyIPj+HoIlHNGpK2hq5o3BFhC+78PkEaldQRphc=

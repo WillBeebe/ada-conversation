@@ -13,7 +13,7 @@ import (
 	"github.com/WillBeebe/ada-conversation/features/runtime/internal/rtpolicy"
 )
 
-const runtimePinnedCompilerDep = "github.com/WillBeebe/fari/wire v0.2.0"
+const runtimePinnedCompilerDep = "github.com/WillBeebe/fari/wire v0.3.2"
 
 func TestFari5RuntimePinnedRegeneration(t *testing.T) {
 	goModRaw, err := os.ReadFile("../../go.mod")
