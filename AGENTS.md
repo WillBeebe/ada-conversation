@@ -1,13 +1,13 @@
 # ada-conversation — Agent & Contributor Rules
 
 `ada-conversation` (`github.com/WillBeebe/ada-conversation`) is the standalone,
-device-agnostic Go 1.26+ and Fari 5 conversation runtime extracted from the Ada
+device-agnostic Go 1.27+ and Fari 5 conversation runtime extracted from the Ada
 voice-loop foundations and reusable Wave 1–3 treatments.
 
-## 1. Go 1.26+ and Fari 5 Only (Zero Python)
+## 1. Go 1.27+ and Fari 5 Only (Zero Python)
 
 - Write all runtime logic, HTTP/NDJSON handlers, audio codecs, schedulers, and
-  tests in standard-library Go 1.26+.
+  tests in standard-library Go 1.27+.
 - Author all safety, admission, promotion, ACK, endpoint, and guard decision
   predicates in bounded **Fari 5** (`fari 5` with explicit `profile` limits:
   `max_loop_steps`, `max_alloc_bytes`, `max_call_depth`).

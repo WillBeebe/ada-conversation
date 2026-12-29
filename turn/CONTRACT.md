@@ -6,7 +6,7 @@ streaming, partial-caption, cancellation, and redaction contracts owned by
 
 ## 1. Module & Dependency Boundary
 
-- **Module:** `github.com/WillBeebe/ada-conversation` (Go 1.26+, stdlib + pinned
+- **Module:** `github.com/WillBeebe/ada-conversation` (Go 1.27+, stdlib + pinned
   `github.com/WillBeebe/fari/wire` only).
 - **Strictly one-way dependency:** `ada-conversation` MUST NEVER import
   `github.com/WillBeebe/ada`, `github.com/WillBeebe/catena-labs`, or

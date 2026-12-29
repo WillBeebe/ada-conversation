@@ -1,6 +1,6 @@
 # ada-conversation
 
-Standalone Go 1.26+ and bounded **Fari 5** conversation runtime (`module github.com/WillBeebe/ada-conversation`).
+Standalone Go 1.27+ and bounded **Fari 5** conversation runtime (`module github.com/WillBeebe/ada-conversation`).
 
 `ada-conversation` packages the pure, reusable runtime foundations and Wave 1–3
 feature implementations extracted from the Ada 07 voice-loop architecture behind
