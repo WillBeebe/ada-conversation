@@ -13,7 +13,7 @@ import (
 	"github.com/WillBeebe/ada-conversation/features/plan"
 )
 
-const d3PinnedCompilerDep = "github.com/WillBeebe/fari/wire v0.3.2"
+const d3PinnedCompilerDep = "github.com/WillBeebe/fari/wire v0.4.0"
 
 func TestFari5D3PinnedRegeneration(t *testing.T) {
 	goModRaw, err := os.ReadFile("../../go.mod")

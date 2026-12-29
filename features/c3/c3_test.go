@@ -13,7 +13,7 @@ import (
 	"github.com/WillBeebe/ada-conversation/features/memory"
 )
 
-const c3PinnedCompilerDep = "github.com/WillBeebe/fari/wire v0.3.2"
+const c3PinnedCompilerDep = "github.com/WillBeebe/fari/wire v0.4.0"
 
 func TestFari5C3PinnedRegeneration(t *testing.T) {
 	goModRaw, err := os.ReadFile("../../go.mod")

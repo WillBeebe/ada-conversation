@@ -12,7 +12,7 @@ import (
 	"github.com/WillBeebe/ada-conversation/turn/internal/turnpolicy"
 )
 
-const turnPinnedCompilerDep = "github.com/WillBeebe/fari/wire v0.3.2"
+const turnPinnedCompilerDep = "github.com/WillBeebe/fari/wire v0.4.0"
 
 func TestFari5TurnPinnedRegeneration(t *testing.T) {
 	goModRaw, err := os.ReadFile("../go.mod")

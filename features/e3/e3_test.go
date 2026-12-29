@@ -12,7 +12,7 @@ import (
 	"github.com/WillBeebe/ada-conversation/features/e3/internal/e3policy"
 )
 
-const e3PinnedCompilerDep = "github.com/WillBeebe/fari/wire v0.3.2"
+const e3PinnedCompilerDep = "github.com/WillBeebe/fari/wire v0.4.0"
 
 func TestFari5E3PinnedRegeneration(t *testing.T) {
 	goModRaw, err := os.ReadFile("../../go.mod")
